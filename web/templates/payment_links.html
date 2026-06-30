@@ -1,0 +1,117 @@
+{{define "title"}}Snackbox — Payment Links{{end}}
+{{define "heading"}}Payment Links{{end}}
+{{define "content"}}
+<div class="page-header flex justify-between items-center">
+  <div><h1>Payment Links</h1><p>Create and manage payment links</p></div>
+  <button class="btn btn-primary" id="pl-create-btn">+ New Link</button>
+</div>
+<div class="card"><div id="pl-list"><div class="loading"><span class="spinner"></span></div></div></div>
+<div id="pl-modal"></div>
+{{end}}
+{{define "scripts"}}
+<script>
+const fmt = n => "NGN " + Number(n).toLocaleString();
+
+document.getElementById("pl-create-btn").onclick = showModal;
+loadLinks();
+
+async function loadLinks() {
+  const el = document.getElementById("pl-list");
+  try {
+    const res = await fetch("/api/payment-links/");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Failed");
+    if (!data || !data.length) { el.innerHTML = '<div class="empty"><p>No payment links yet</p></div>'; return; }
+
+    el.innerHTML = `
+      <div class="table-wrap"><table>
+        <thead><tr><th>Name</th><th>Amount</th><th>Status</th><th>URL</th><th></th></tr></thead>
+        <tbody>${data.map(pl => `
+          <tr>
+            <td><strong>${pl.name || pl.title || "-"}</strong></td>
+            <td>${pl.target_amount ? fmt(pl.target_amount) : "Flexible"}</td>
+            <td><span class="badge ${pl.status === "active" ? "badge-green" : "badge-gray"}">${pl.status}</span></td>
+            <td class="truncate" style="max-width:180px"><a href="${pl.url}" target="_blank" style="color:var(--accent)">${pl.url || "-"}</a></td>
+            <td>${pl.status !== "active" ? `<button class="btn btn-sm btn-secondary" data-activate="${pl.id}">Activate</button>` : ""}</td>
+          </tr>
+        `).join("")}</tbody>
+      </table></div>
+    `;
+
+    el.querySelectorAll("[data-activate]").forEach(btn => {
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try {
+          const r = await fetch("/api/payment-links/" + btn.dataset.activate + "/activate", { method: "POST" });
+          if (r.ok) loadLinks();
+          else { const d = await r.json(); alert(d.error || "Failed"); btn.disabled = false; }
+        } catch { alert("Network error"); btn.disabled = false; }
+      };
+    });
+  } catch (e) {
+    el.innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+function showModal() {
+  document.getElementById("pl-modal").innerHTML = `
+    <div class="modal-overlay" id="pl-overlay">
+      <div class="modal">
+        <h3>Create Payment Link</h3>
+        <div class="form-group"><label>Name</label><input id="pl-name" placeholder="e.g. T-shirt sale" /></div>
+        <div class="form-group"><label>Title</label><input id="pl-title" placeholder="Pay for T-shirt" /></div>
+        <div class="form-group"><label>Description</label><textarea id="pl-desc" placeholder="Optional"></textarea></div>
+        <div class="form-row">
+          <div class="form-group"><label>Amount (blank = flexible)</label><input id="pl-amount" type="number" placeholder="5000" /></div>
+          <div class="form-group"><label>Currency</label><select id="pl-currency"><option value="NGN">NGN</option><option value="USD">USD</option><option value="USDT">USDT</option></select></div>
+        </div>
+        <div class="form-group"><label><input type="checkbox" id="pl-onetime" /> One-time use</label></div>
+        <div class="form-group"><label><input type="checkbox" id="pl-email" /> Require email</label></div>
+        <div id="pl-form-msg"></div>
+        <div class="modal-actions">
+          <button class="btn btn-secondary" id="pl-cancel">Cancel</button>
+          <button class="btn btn-primary" id="pl-submit">Create</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById("pl-cancel").onclick = closeModal;
+  document.getElementById("pl-overlay").onclick = e => { if (e.target === e.currentTarget) closeModal(); };
+  document.getElementById("pl-submit").onclick = submitLink;
+}
+
+function closeModal() { document.getElementById("pl-modal").innerHTML = ""; }
+
+async function submitLink() {
+  const msg = document.getElementById("pl-form-msg");
+  const name = document.getElementById("pl-name").value.trim();
+  const title = document.getElementById("pl-title").value.trim();
+  if (!name || !title) { msg.innerHTML = '<div class="alert alert-error">Name and title required</div>'; return; }
+
+  document.getElementById("pl-submit").disabled = true;
+  msg.innerHTML = '<div class="alert alert-info">Creating...</div>';
+
+  try {
+    const res = await fetch("/api/payment-links/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name, title,
+        description: document.getElementById("pl-desc").value.trim(),
+        amount: document.getElementById("pl-amount").value.trim(),
+        currency: document.getElementById("pl-currency").value,
+        oneTime: document.getElementById("pl-onetime").checked,
+        requireEmail: document.getElementById("pl-email").checked,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) { msg.innerHTML = `<div class="alert alert-error">${data.error || "Failed"}</div>`; document.getElementById("pl-submit").disabled = false; return; }
+    closeModal();
+    loadLinks();
+  } catch {
+    msg.innerHTML = '<div class="alert alert-error">Network error</div>';
+    document.getElementById("pl-submit").disabled = false;
+  }
+}
+</script>
+{{end}}

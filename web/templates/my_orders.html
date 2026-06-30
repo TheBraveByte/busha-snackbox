@@ -1,0 +1,62 @@
+{{define "title"}}Snackbox — My Orders{{end}}
+{{define "heading"}}My Orders{{end}}
+
+{{define "content"}}
+<div class="page-header"><h1>My Orders</h1><p>Track your snack orders</p></div>
+<div class="card">
+  <div class="form-group" style="max-width:320px">
+    <label>Email</label>
+    <div style="display:flex;gap:8px">
+      <input id="track-email" type="email" placeholder="you@example.com" />
+      <button class="btn btn-primary" id="track-btn">Look up</button>
+    </div>
+  </div>
+  <div id="my-orders"><div class="empty"><p>Enter your email to see your orders</p></div></div>
+</div>
+{{end}}
+{{define "scripts"}}
+<script>
+const fmt = n => "NGN " + Number(n).toLocaleString();
+const badgeFor = s => ({pending:"badge-yellow",paid:"badge-green",failed:"badge-red",expired:"badge-red"})[s] || "badge-gray";
+
+const emailInput = document.getElementById("track-email");
+const saved = localStorage.getItem("snackbox_email") || "";
+if (saved) { emailInput.value = saved; loadMyOrders(saved); }
+
+document.getElementById("track-btn").onclick = () => {
+  const email = emailInput.value.trim();
+  if (email) { localStorage.setItem("snackbox_email", email); loadMyOrders(email); }
+};
+emailInput.addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("track-btn").click(); });
+
+async function loadMyOrders(email) {
+  const el = document.getElementById("my-orders");
+  el.innerHTML = '<div class="loading"><span class="spinner"></span></div>';
+  try {
+    const res = await fetch("/api/orders/?email=" + encodeURIComponent(email));
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Failed");
+    if (!data || !data.length) { el.innerHTML = '<div class="empty"><p>No orders found for this email</p></div>'; return; }
+
+    const sorted = data.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    el.innerHTML = `
+      <div class="table-wrap"><table>
+        <thead><tr><th>Order</th><th>Items</th><th>Total</th><th>Status</th><th>Created</th><th></th></tr></thead>
+        <tbody>${sorted.map(o => `
+          <tr>
+            <td><code>${o.id}</code></td>
+            <td class="truncate" style="max-width:160px">${(o.items||[]).map(i=>i.name).join(", ")}</td>
+            <td>${fmt(o.total)}</td>
+            <td><span class="badge ${badgeFor(o.status)}">${o.status}</span></td>
+            <td class="text-sm text-muted">${new Date(o.created_at).toLocaleString()}</td>
+            <td>${o.checkout_url && o.status === "pending" ? `<a href="${o.checkout_url}" target="_blank" class="btn btn-sm btn-green">Pay</a>` : ""}</td>
+          </tr>
+        `).join("")}</tbody>
+      </table></div>
+    `;
+  } catch (e) {
+    el.innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+</script>
+{{end}}

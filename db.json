@@ -1,0 +1,22 @@
+{
+  "customers": [],
+  "orders": [
+    {
+      "id": "ord_a125246da664dede",
+      "email": "test@example.com",
+      "items": [
+        {
+          "item_id": "suya-wrap",
+          "name": "Suya Wrap",
+          "price": 2500,
+          "quantity": 1
+        }
+      ],
+      "total": 2500,
+      "currency": "NGN",
+      "status": "pending",
+      "payment_request_id": "PAYR_oulS4IhTEVjL",
+      "created_at": "2026-06-29T13:38:09Z"
+    }
+  ]
+}

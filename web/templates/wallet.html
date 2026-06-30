@@ -1,0 +1,72 @@
+{{define "title"}}Snackbox — Wallet{{end}}
+{{define "heading"}}Wallet{{end}}
+{{define "content"}}
+<div class="page-header"><h1>Wallet</h1><p>Balances, deposit addresses & virtual accounts</p></div>
+<div id="wallet-content"><div class="loading"><span class="spinner"></span></div></div>
+{{end}}
+{{define "scripts"}}
+<script>
+const fmt = (n, d=2) => Number(n).toLocaleString(undefined, {minimumFractionDigits: d, maximumFractionDigits: 8});
+
+async function loadWallet() {
+  const el = document.getElementById("wallet-content");
+  try {
+    const res = await fetch("/api/wallet/");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Failed");
+    renderWallet(data);
+  } catch (e) {
+    el.innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+function renderWallet(data) {
+  const el = document.getElementById("wallet-content");
+  const balances = (data.balances || []).map(b => `
+    <div class="card stat">
+      <div class="value">${fmt(b.amount)}</div>
+      <div class="label">${b.currency}</div>
+    </div>
+  `).join("");
+
+  const addresses = Object.entries(data.depositAddresses || {}).map(([cur, addr]) => `
+    <tr><td><strong>${cur}</strong></td><td class="truncate" style="max-width:200px">${addr}</td><td><button class="btn btn-secondary btn-sm" data-regen="${cur}">Regenerate</button></td></tr>
+  `).join("");
+
+  const va = data.virtualAccount ? `
+    <div class="card mt-4">
+      <div class="card-header"><h2>Virtual Bank Account (NGN)</h2></div>
+      <table>
+        <tr><td>Bank</td><td><strong>${data.virtualAccount.bank}</strong></td></tr>
+        <tr><td>Account Number</td><td><strong>${data.virtualAccount.accountNumber}</strong></td></tr>
+        <tr><td>Account Name</td><td><strong>${data.virtualAccount.accountName}</strong></td></tr>
+      </table>
+    </div>
+  ` : "";
+
+  el.innerHTML = `
+    <div class="grid-3 mb-4">${balances || '<div class="empty"><p>No balances</p></div>'}</div>
+    ${addresses ? `
+      <div class="card mt-4">
+        <div class="card-header"><h2>Deposit Addresses</h2></div>
+        <div class="table-wrap"><table><thead><tr><th>Currency</th><th>Address</th><th></th></tr></thead><tbody>${addresses}</tbody></table></div>
+      </div>
+    ` : ""}
+    ${va}
+  `;
+
+  document.querySelectorAll("[data-regen]").forEach(btn => {
+    btn.onclick = async () => {
+      btn.disabled = true; btn.textContent = "...";
+      try {
+        const r = await fetch("/api/wallet/addresses/" + btn.dataset.regen + "/regenerate", { method: "POST" });
+        if (r.ok) loadWallet();
+        else { const d = await r.json(); alert(d.error || "Failed"); }
+      } catch { alert("Network error"); }
+    };
+  });
+}
+
+loadWallet();
+</script>
+{{end}}

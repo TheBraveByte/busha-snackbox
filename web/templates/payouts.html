@@ -1,0 +1,100 @@
+{{define "title"}}Snackbox — Payouts{{end}}
+{{define "heading"}}Payouts{{end}}
+{{define "content"}}
+<div class="page-header"><h1>Payouts</h1><p>Send NGN to bank accounts via Busha</p></div>
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header"><h2>Send Payout</h2></div>
+    <div class="form-group"><label>Bank</label><select id="po-bank"><option value="">Loading banks...</option></select></div>
+    <div class="form-group"><label>Account Number</label><input id="po-acct" type="text" placeholder="0123456789" maxlength="10" /></div>
+    <div id="po-resolved" class="text-sm mb-4"></div>
+    <div class="form-group"><label>Amount (NGN)</label><input id="po-amount" type="number" placeholder="1000" min="100" /></div>
+    <button class="btn btn-primary w-full" id="po-send" disabled>Send Payout</button>
+    <div id="po-msg"></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h2>Recent Payouts</h2></div>
+    <div id="po-history"><p class="text-muted text-sm">Complete a payout to see it here</p></div>
+  </div>
+</div>
+{{end}}
+{{define "scripts"}}
+<script>
+let banksCache = [];
+let resolvedRecipient = null;
+
+async function loadBanks() {
+  try {
+    const res = await fetch("/api/payouts/banks");
+    banksCache = await res.json();
+    const sel = document.getElementById("po-bank");
+    sel.innerHTML = '<option value="">Select bank</option>' + banksCache.map(b => `<option value="${b.code}" data-name="${b.name}">${b.name}</option>`).join("");
+    sel.onchange = tryResolve;
+    document.getElementById("po-acct").oninput = tryResolve;
+    document.getElementById("po-send").onclick = sendPayout;
+  } catch {
+    document.getElementById("po-bank").innerHTML = '<option value="">Failed to load</option>';
+  }
+}
+
+async function tryResolve() {
+  const bank = document.getElementById("po-bank").value;
+  const acct = (document.getElementById("po-acct").value || "").trim();
+  const el = document.getElementById("po-resolved");
+  resolvedRecipient = null;
+  document.getElementById("po-send").disabled = true;
+  if (!bank || acct.length !== 10) { el.innerHTML = ""; return; }
+
+  el.innerHTML = '<span class="spinner"></span> Resolving...';
+  try {
+    const res = await fetch("/api/payouts/resolve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accountNumber: acct, bankCode: bank }),
+    });
+    const data = await res.json();
+    if (!res.ok) { el.innerHTML = `<span class="badge badge-red">${data.error || "Failed"}</span>`; return; }
+    el.innerHTML = `<span class="badge badge-green">${data.accountName}</span>`;
+    resolvedRecipient = { accountNumber: acct, bankCode: bank, accountName: data.accountName, bankName: document.getElementById("po-bank").selectedOptions[0].dataset.name };
+    document.getElementById("po-send").disabled = false;
+  } catch { el.innerHTML = '<span class="badge badge-red">Network error</span>'; }
+}
+
+async function sendPayout() {
+  const msg = document.getElementById("po-msg");
+  const amount = (document.getElementById("po-amount").value || "").trim();
+  if (!resolvedRecipient) { msg.innerHTML = '<div class="alert alert-error mt-4">Resolve account first</div>'; return; }
+  if (!amount || Number(amount) < 100) { msg.innerHTML = '<div class="alert alert-error mt-4">Min 100 NGN</div>'; return; }
+
+  msg.innerHTML = '<div class="alert alert-info mt-4">Creating recipient & sending...</div>';
+  document.getElementById("po-send").disabled = true;
+
+  try {
+    const rcpRes = await fetch("/api/payouts/recipients", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(resolvedRecipient),
+    });
+    const rcp = await rcpRes.json();
+    if (!rcpRes.ok) { msg.innerHTML = `<div class="alert alert-error mt-4">${rcp.error || "Recipient failed"}</div>`; document.getElementById("po-send").disabled = false; return; }
+
+    const payRes = await fetch("/api/payouts/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ recipientId: rcp.recipientId, amount }),
+    });
+    const pay = await payRes.json();
+    if (!payRes.ok) { msg.innerHTML = `<div class="alert alert-error mt-4">${pay.error || "Payout failed"}</div>`; document.getElementById("po-send").disabled = false; return; }
+
+    msg.innerHTML = '<div class="alert alert-success mt-4">Payout sent!</div>';
+    const hist = document.getElementById("po-history");
+    hist.innerHTML = `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px"><div class="flex justify-between"><span>Transfer: ${pay.transferId}</span><span class="badge badge-yellow">${pay.status}</span></div></div>` + (hist.querySelector(".text-muted") ? "" : hist.innerHTML);
+  } catch {
+    msg.innerHTML = '<div class="alert alert-error mt-4">Network error</div>';
+    document.getElementById("po-send").disabled = false;
+  }
+}
+
+loadBanks();
+</script>
+{{end}}

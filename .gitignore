@@ -1,0 +1,7 @@
+.env
+.env.local
+*.exe
+/server
+/snackbox
+/tmp
+cmd/server/db.json

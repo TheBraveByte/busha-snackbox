@@ -1,0 +1,73 @@
+{{define "title"}}Snackbox — Admin{{end}}
+{{define "heading"}}Admin{{end}}
+{{define "content"}}
+<div class="page-header"><h1>Admin Dashboard</h1><p>Business overview</p></div>
+<div class="grid-3 mb-4" id="stats"><div class="loading"><span class="spinner"></span></div></div>
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header"><h2>Recent Orders</h2></div>
+    <div id="recent-orders"><div class="loading"><span class="spinner"></span></div></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h2>Wallet</h2></div>
+    <div id="wallet-summary"><div class="loading"><span class="spinner"></span></div></div>
+  </div>
+</div>
+{{end}}
+{{define "scripts"}}
+<script>
+const fmt = n => "NGN " + Number(n).toLocaleString();
+
+async function loadDashboard() {
+  try {
+    const res = await fetch("/api/admin/dashboard");
+    const d = await res.json();
+    document.getElementById("stats").innerHTML = `
+      <div class="card stat"><div class="value">${d.total_customers}</div><div class="label">Customers</div></div>
+      <div class="card stat"><div class="value">${d.total_orders}</div><div class="label">Orders</div></div>
+      <div class="card stat"><div class="value">${fmt(d.revenue)}</div><div class="label">Revenue</div></div>
+    `;
+  } catch (e) {
+    document.getElementById("stats").innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+async function loadRecentOrders() {
+  const el = document.getElementById("recent-orders");
+  try {
+    const res = await fetch("/api/orders/");
+    const data = await res.json();
+    if (!data || !data.length) { el.innerHTML = '<div class="empty"><p>No orders yet</p></div>'; return; }
+    const sorted = data.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 5);
+    el.innerHTML = sorted.map(o => `
+      <div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px">
+        <div class="flex justify-between">
+          <span><code>${o.id}</code></span>
+          <span class="badge ${({pending:"badge-yellow",paid:"badge-green",failed:"badge-red"})[o.status]||"badge-gray"}">${o.status}</span>
+        </div>
+        <div class="text-muted text-sm">${fmt(o.total)} &middot; ${new Date(o.created_at).toLocaleDateString()}</div>
+      </div>
+    `).join("");
+  } catch (e) { el.innerHTML = `<div class="alert alert-error">${e.message}</div>`; }
+}
+
+async function loadWallet() {
+  const el = document.getElementById("wallet-summary");
+  try {
+    const res = await fetch("/api/wallet/");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Failed");
+    const bals = (data.balances || []).slice(0, 4);
+    el.innerHTML = bals.length ? bals.map(b => `
+      <div style="padding:6px 0;font-size:13px;display:flex;justify-content:space-between">
+        <span>${b.currency}</span><strong>${Number(b.amount).toLocaleString(undefined,{minimumFractionDigits:2})}</strong>
+      </div>
+    `).join("") : '<p class="text-muted text-sm">No balances</p>';
+  } catch (e) { el.innerHTML = `<div class="text-muted text-sm">${e.message}</div>`; }
+}
+
+loadDashboard();
+loadRecentOrders();
+loadWallet();
+</script>
+{{end}}

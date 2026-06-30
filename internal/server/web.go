@@ -1,0 +1,79 @@
+package server
+
+import (
+	"encoding/json"
+	"html/template"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+
+	catalogSvc "github.com/iamyak/snackbox/internal/catalog/service"
+	"github.com/iamyak/snackbox/web"
+)
+
+type pageData struct {
+	Page    string
+	Catalog template.JS
+}
+
+func shopTemplate(page string) *template.Template {
+	return template.Must(template.ParseFS(web.Templates,
+		"templates/base_shop.html",
+		"templates/styles.html",
+		"templates/"+page+".html",
+	))
+}
+
+func adminTemplate(page string) *template.Template {
+	return template.Must(template.ParseFS(web.Templates,
+		"templates/base_admin.html",
+		"templates/styles.html",
+		"templates/"+page+".html",
+	))
+}
+
+func registerPages(r *chi.Mux, catalog *catalogSvc.Service) {
+	catalogJSON, _ := json.Marshal(catalog.List())
+
+	// Customer-facing (Snackbox storefront)
+	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
+			return
+		}
+		t := shopTemplate("shop")
+		t.ExecuteTemplate(w, "base_shop", pageData{Page: "shop", Catalog: template.JS(catalogJSON)})
+	})
+	r.Get("/orders", func(w http.ResponseWriter, r *http.Request) {
+		t := shopTemplate("my_orders")
+		t.ExecuteTemplate(w, "base_shop", pageData{Page: "my-orders"})
+	})
+
+	// Admin (Busha Business account)
+	r.Route("/admin", func(sub chi.Router) {
+		sub.Get("/", func(w http.ResponseWriter, r *http.Request) {
+			t := adminTemplate("admin")
+			t.ExecuteTemplate(w, "base_admin", pageData{Page: "dashboard"})
+		})
+		sub.Get("/wallet", func(w http.ResponseWriter, r *http.Request) {
+			t := adminTemplate("wallet")
+			t.ExecuteTemplate(w, "base_admin", pageData{Page: "wallet"})
+		})
+		sub.Get("/payouts", func(w http.ResponseWriter, r *http.Request) {
+			t := adminTemplate("payouts")
+			t.ExecuteTemplate(w, "base_admin", pageData{Page: "payouts"})
+		})
+		sub.Get("/payment-links", func(w http.ResponseWriter, r *http.Request) {
+			t := adminTemplate("payment_links")
+			t.ExecuteTemplate(w, "base_admin", pageData{Page: "payment-links"})
+		})
+		sub.Get("/orders", func(w http.ResponseWriter, r *http.Request) {
+			t := adminTemplate("orders")
+			t.ExecuteTemplate(w, "base_admin", pageData{Page: "orders"})
+		})
+		sub.Get("/customers", func(w http.ResponseWriter, r *http.Request) {
+			t := adminTemplate("customers")
+			t.ExecuteTemplate(w, "base_admin", pageData{Page: "customers"})
+		})
+	})
+}

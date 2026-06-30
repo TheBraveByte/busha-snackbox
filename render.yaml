@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: snackbox
+    runtime: docker
+    plan: free
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: BUSHA_BASE_URL
+        sync: false
+      - key: BUSHA_SECRET_KEY
+        sync: false
+      - key: BUSHA_PUBLIC_KEY
+        sync: false
+      - key: BUSHA_WEBHOOK_SECRET
+        sync: false

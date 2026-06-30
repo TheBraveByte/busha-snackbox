@@ -1,0 +1,101 @@
+{{define "title"}}Snackbox — Customers{{end}}
+{{define "heading"}}Customers{{end}}
+{{define "content"}}
+<div class="page-header flex justify-between items-center">
+  <div><h1>Customers</h1><p>Manage Snackbox customers</p></div>
+  <button class="btn btn-primary" id="add-btn">+ Add Customer</button>
+</div>
+<div class="card"><div id="cust-list"><div class="loading"><span class="spinner"></span></div></div></div>
+<div id="cust-modal"></div>
+{{end}}
+{{define "scripts"}}
+<script>
+document.getElementById("add-btn").onclick = showModal;
+loadCustomers();
+
+async function loadCustomers() {
+  const el = document.getElementById("cust-list");
+  try {
+    const res = await fetch("/api/admin/customers");
+    const data = await res.json();
+    if (!data || !data.length) { el.innerHTML = '<div class="empty"><p>No customers yet. Add one to get started.</p></div>'; return; }
+
+    el.innerHTML = `
+      <div class="table-wrap"><table>
+        <thead><tr><th>Name</th><th>Email</th><th>Busha ID</th><th>Created</th><th></th></tr></thead>
+        <tbody>${data.map(c => `
+          <tr>
+            <td><strong>${c.name}</strong></td>
+            <td>${c.email}</td>
+            <td>${c.busha_customer_id ? `<code>${c.busha_customer_id}</code>` : '<span class="badge badge-gray">pending</span>'}</td>
+            <td class="text-sm text-muted">${new Date(c.created_at).toLocaleDateString()}</td>
+            <td><button class="btn btn-sm btn-secondary" data-del="${c.id}">Delete</button></td>
+          </tr>
+        `).join("")}</tbody>
+      </table></div>
+    `;
+
+    el.querySelectorAll("[data-del]").forEach(btn => {
+      btn.onclick = async () => {
+        if (!confirm("Delete this customer?")) return;
+        btn.disabled = true;
+        try {
+          const r = await fetch("/api/admin/customers/" + btn.dataset.del, { method: "DELETE" });
+          if (r.ok || r.status === 204) loadCustomers();
+          else { const d = await r.json(); alert(d.error || "Failed"); btn.disabled = false; }
+        } catch { alert("Network error"); btn.disabled = false; }
+      };
+    });
+  } catch (e) {
+    el.innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+function showModal() {
+  document.getElementById("cust-modal").innerHTML = `
+    <div class="modal-overlay" id="modal-overlay">
+      <div class="modal">
+        <h3>Add Customer</h3>
+        <div class="form-group"><label>Name</label><input id="c-name" placeholder="John Doe" /></div>
+        <div class="form-group"><label>Email</label><input id="c-email" type="email" placeholder="john@example.com" /></div>
+        <div id="c-msg"></div>
+        <div class="modal-actions">
+          <button class="btn btn-secondary" id="c-cancel">Cancel</button>
+          <button class="btn btn-primary" id="c-submit">Create</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById("c-cancel").onclick = closeModal;
+  document.getElementById("modal-overlay").onclick = e => { if (e.target === e.currentTarget) closeModal(); };
+  document.getElementById("c-submit").onclick = createCustomer;
+}
+
+function closeModal() { document.getElementById("cust-modal").innerHTML = ""; }
+
+async function createCustomer() {
+  const msg = document.getElementById("c-msg");
+  const name = document.getElementById("c-name").value.trim();
+  const email = document.getElementById("c-email").value.trim();
+  if (!name || !email) { msg.innerHTML = '<div class="alert alert-error">Name and email required</div>'; return; }
+
+  document.getElementById("c-submit").disabled = true;
+  msg.innerHTML = '<div class="alert alert-info">Creating...</div>';
+
+  try {
+    const res = await fetch("/api/admin/customers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, email }),
+    });
+    const data = await res.json();
+    if (!res.ok) { msg.innerHTML = `<div class="alert alert-error">${data.error || "Failed"}</div>`; document.getElementById("c-submit").disabled = false; return; }
+    closeModal();
+    loadCustomers();
+  } catch {
+    msg.innerHTML = '<div class="alert alert-error">Network error</div>';
+    document.getElementById("c-submit").disabled = false;
+  }
+}
+</script>
+{{end}}

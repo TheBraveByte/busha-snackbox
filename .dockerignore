@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+dev/
+*.md
+!README.md
+.git

@@ -1,0 +1,113 @@
+{{define "title"}}Snackbox — Shop{{end}}
+{{define "heading"}}Shop{{end}}
+{{define "content"}}
+<div class="page-header"><h1>Shop</h1><p>Lagos snacks, paid with Busha</p></div>
+<div class="shop-layout">
+  <div class="grid-4" id="catalog"></div>
+  <div class="cart-sidebar" id="cart-panel"></div>
+</div>
+{{end}}
+{{define "scripts"}}
+<script>
+const catalog = {{.Catalog}};
+const fmt = n => "NGN " + Number(n).toLocaleString();
+let cart = JSON.parse(localStorage.getItem("snackbox_cart") || "{}");
+function saveCart() { localStorage.setItem("snackbox_cart", JSON.stringify(cart)); }
+
+function renderCatalog() {
+  const el = document.getElementById("catalog");
+  el.innerHTML = catalog.map(it => `
+    <div class="product-card">
+      <img src="${it.image_url}" alt="${it.name}" />
+      <div class="body">
+        <h3>${it.name}</h3>
+        <p class="desc">${it.description}</p>
+        <div class="footer">
+          <span class="price">${fmt(it.price)}</span>
+          <button class="btn btn-primary btn-sm" data-add="${it.id}">Add</button>
+        </div>
+      </div>
+    </div>
+  `).join("");
+  el.querySelectorAll("[data-add]").forEach(b => {
+    b.onclick = () => { cart[b.dataset.add] = (cart[b.dataset.add] || 0) + 1; saveCart(); renderCart(); };
+  });
+}
+
+function renderCart() {
+  const el = document.getElementById("cart-panel");
+  const entries = Object.entries(cart);
+  let total = 0;
+  const items = entries.map(([id, qty]) => {
+    const it = catalog.find(x => x.id === id);
+    if (!it) return "";
+    total += it.price * qty;
+    return `<div class="cart-item"><span>${it.name} &times;${qty}</span><span>${fmt(it.price * qty)} <button class="rm" data-rm="${id}">&times;</button></span></div>`;
+  }).join("");
+
+  el.innerHTML = `
+    <h2>Cart</h2>
+    ${items || '<p class="text-muted text-sm" style="padding:12px 0">Cart is empty</p>'}
+    <div class="cart-total">${fmt(total)}</div>
+    <div class="form-group mt-4"><label>Email</label><input id="email" type="email" placeholder="you@example.com" /></div>
+    <button class="btn btn-green w-full" id="checkout-btn" ${!entries.length ? "disabled" : ""}>Checkout with Busha</button>
+    <div id="checkout-msg"></div>
+  `;
+  el.querySelectorAll("[data-rm]").forEach(b => {
+    b.onclick = () => { delete cart[b.dataset.rm]; saveCart(); renderCart(); };
+  });
+  document.getElementById("checkout-btn").onclick = checkout;
+}
+
+async function checkout() {
+  const msg = document.getElementById("checkout-msg");
+  const email = (document.getElementById("email") || {}).value || "";
+  if (!Object.keys(cart).length) { msg.innerHTML = '<div class="alert alert-error mt-4">Cart is empty</div>'; return; }
+  if (!email) { msg.innerHTML = '<div class="alert alert-error mt-4">Email required</div>'; return; }
+
+  msg.innerHTML = '<div class="alert alert-info mt-4">Creating order...</div>';
+  document.getElementById("checkout-btn").disabled = true;
+  const items = Object.entries(cart).map(([id, qty]) => ({ item_id: id, quantity: qty }));
+
+  try {
+    const res = await fetch("/api/orders/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items, customer_email: email }),
+    });
+    const data = await res.json();
+    if (!res.ok) { msg.innerHTML = `<div class="alert alert-error mt-4">${data.error || "Failed"}</div>`; document.getElementById("checkout-btn").disabled = false; return; }
+    cart = {};
+    saveCart();
+    if (data.payment_bank && data.payment_bank.account_number) {
+      msg.innerHTML = `
+        <div class="alert alert-success mt-4">
+          <strong>Order created!</strong> Transfer to this account to complete payment:
+        </div>
+        <div class="card mt-4" style="background:var(--bg)">
+          <table style="font-size:13px">
+            <tr><td style="padding:6px 12px;color:var(--muted)">Bank</td><td style="padding:6px 12px"><strong>${data.payment_bank.bank_name}</strong></td></tr>
+            <tr><td style="padding:6px 12px;color:var(--muted)">Account Number</td><td style="padding:6px 12px"><strong>${data.payment_bank.account_number}</strong></td></tr>
+            <tr><td style="padding:6px 12px;color:var(--muted)">Account Name</td><td style="padding:6px 12px"><strong>${data.payment_bank.account_name}</strong></td></tr>
+          </table>
+          ${data.payment_bank.expires_at ? `<p class="text-sm text-muted" style="padding:8px 12px">Expires: ${new Date(data.payment_bank.expires_at).toLocaleTimeString()}</p>` : ""}
+        </div>
+        <a href="/orders" class="btn btn-secondary mt-4">View My Orders</a>
+      `;
+    } else if (data.checkout_url) {
+      msg.innerHTML = '<div class="alert alert-success mt-4">Order created! Redirecting to payment...</div>';
+      setTimeout(() => { window.open(data.checkout_url, "_blank"); window.location.href = "/orders"; }, 600);
+    } else {
+      msg.innerHTML = '<div class="alert alert-success mt-4">Order created! Check your orders for payment status.</div>';
+      setTimeout(() => { window.location.href = "/orders"; }, 1500);
+    }
+  } catch {
+    msg.innerHTML = '<div class="alert alert-error mt-4">Network error</div>';
+    document.getElementById("checkout-btn").disabled = false;
+  }
+}
+
+renderCatalog();
+renderCart();
+</script>
+{{end}}

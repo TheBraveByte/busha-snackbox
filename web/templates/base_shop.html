@@ -1,0 +1,54 @@
+{{define "base_shop"}}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>{{block "title" .}}Snackbox{{end}}</title>
+  <style>{{template "styles" .}}</style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="logo">Snackbox<span>Lagos snacks online</span></div>
+      <nav>
+        <a class="nav-link{{if eq .Page "shop"}} active{{end}}" href="/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+          Shop
+        </a>
+        <a class="nav-link{{if eq .Page "my-orders"}} active{{end}}" href="/orders">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg>
+          My Orders
+        </a>
+        <div style="border-top:1px solid var(--border);margin:16px 20px"></div>
+        <a class="nav-link" href="/admin">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+          Admin Panel
+        </a>
+      </nav>
+    </aside>
+    <div class="main-wrap">
+      <header class="topbar">
+        <button class="menu-btn" id="menu-btn" aria-label="Menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <span class="topbar-title">{{block "heading" .}}Snackbox{{end}}</span>
+      </header>
+      <main class="content">
+        {{block "content" .}}{{end}}
+      </main>
+    </div>
+  </div>
+  <div class="overlay" id="overlay"></div>
+  {{block "scripts" .}}{{end}}
+  <script>
+    const menuBtn = document.getElementById('menu-btn');
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('overlay');
+    function toggleNav() { sidebar.classList.toggle('open'); overlay.classList.toggle('show'); }
+    menuBtn.addEventListener('click', toggleNav);
+    overlay.addEventListener('click', toggleNav);
+  </script>
+</body>
+</html>
+{{end}}
