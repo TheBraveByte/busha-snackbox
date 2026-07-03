@@ -18,10 +18,10 @@ import (
 )
 
 var (
-	ErrEmptyCart      = errors.New("cart is empty")
-	ErrTooManyItems   = errors.New("maximum 20 items per order")
-	ErrInvalidEmail   = errors.New("invalid email")
-	ErrInvalidQty     = errors.New("quantity must be between 1 and 100")
+	ErrEmptyCart    = errors.New("cart is empty")
+	ErrTooManyItems = errors.New("maximum 20 items per order")
+	ErrInvalidEmail = errors.New("invalid email")
+	ErrInvalidQty   = errors.New("quantity must be between 1 and 100")
 )
 
 var emailRe = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
@@ -32,14 +32,21 @@ type CartLine struct {
 }
 
 type Service struct {
-	repo    *repository.Repository
-	busha   *busha.Client
-	catalog *catalogSvc.Service
-	db      *store.Store
+	repo        *repository.Repository
+	busha       *busha.Client
+	catalog     *catalogSvc.Service
+	db          *store.Store
+	checkoutURL string
 }
 
 func NewService(repo *repository.Repository, b *busha.Client, c *catalogSvc.Service, db *store.Store) *Service {
-	return &Service{repo: repo, busha: b, catalog: c, db: db}
+	return &Service{repo: repo, busha: b, catalog: c, db: db, checkoutURL: "https://staging.pay.busha.co"}
+}
+
+func (s *Service) SetCheckoutBaseURL(u string) { s.checkoutURL = u }
+
+func (s *Service) buildCheckoutURL(reference string) string {
+	return s.checkoutURL + "/charges/" + reference
 }
 
 func (s *Service) Create(ctx context.Context, lines []CartLine, email string) (*store.Order, error) {
@@ -94,7 +101,11 @@ func (s *Service) Create(ctx context.Context, lines []CartLine, email string) (*
 		return nil, fmt.Errorf("create payment request: %w", err)
 	}
 	order.PaymentRequestID = pr.ID
-	order.CheckoutURL = pr.CheckoutURL
+	if pr.CheckoutURL != "" {
+		order.CheckoutURL = pr.CheckoutURL
+	} else if pr.Reference != "" {
+		order.CheckoutURL = s.buildCheckoutURL(pr.Reference)
+	}
 	if pr.PayInResponse != nil && pr.PayInResponse.RecipientDetails != nil {
 		order.PaymentBank = &store.PaymentBank{
 			AccountNumber: pr.PayInResponse.RecipientDetails.AccountNumber,

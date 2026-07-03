@@ -29,19 +29,23 @@ document.getElementById("track-btn").onclick = () => {
 };
 emailInput.addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("track-btn").click(); });
 
+let pollTimer = null;
+
 async function loadMyOrders(email) {
   const el = document.getElementById("my-orders");
-  el.innerHTML = '<div class="loading"><span class="spinner"></span></div>';
+  if (!el.querySelector("table")) el.innerHTML = '<div class="loading"><span class="spinner"></span></div>';
   try {
     const res = await fetch("/api/orders/?email=" + encodeURIComponent(email));
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Failed");
-    if (!data || !data.length) { el.innerHTML = '<div class="empty"><p>No orders found for this email</p></div>'; return; }
+    if (!data || !data.length) { el.innerHTML = '<div class="empty"><p>No orders found for this email</p></div>'; stopPoll(); return; }
 
     const sorted = data.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    const hasPending = sorted.some(o => o.status === "pending");
     el.innerHTML = `
+      ${hasPending ? '<p class="text-sm text-muted mb-4">Auto-refreshing pending orders...</p>' : ''}
       <div class="table-wrap"><table>
-        <thead><tr><th>Order</th><th>Items</th><th>Total</th><th>Status</th><th>Created</th><th></th></tr></thead>
+        <thead><tr><th>Order</th><th>Items</th><th>Total</th><th>Status</th><th>Created</th></tr></thead>
         <tbody>${sorted.map(o => `
           <tr>
             <td><code>${o.id}</code></td>
@@ -49,14 +53,17 @@ async function loadMyOrders(email) {
             <td>${fmt(o.total)}</td>
             <td><span class="badge ${badgeFor(o.status)}">${o.status}</span></td>
             <td class="text-sm text-muted">${new Date(o.created_at).toLocaleString()}</td>
-            <td>${o.checkout_url && o.status === "pending" ? `<a href="${o.checkout_url}" target="_blank" class="btn btn-sm btn-green">Pay</a>` : ""}</td>
           </tr>
         `).join("")}</tbody>
       </table></div>
     `;
+    if (hasPending) startPoll(email); else stopPoll();
   } catch (e) {
     el.innerHTML = `<div class="alert alert-error">${e.message}</div>`;
   }
 }
+
+function startPoll(email) { if (!pollTimer) pollTimer = setInterval(() => loadMyOrders(email), 10000); }
+function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
 </script>
 {{end}}

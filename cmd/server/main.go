@@ -55,9 +55,15 @@ func main() {
 
 	webhookSecret := os.Getenv("BUSHA_WEBHOOK_SECRET")
 
+	checkoutBaseURL := "https://staging.pay.busha.co"
+	if baseURL == "https://api.busha.io" {
+		checkoutBaseURL = "https://pay.busha.co"
+	}
+
 	catalogSvc := catalogInit.NewService()
 	orderRepo := ordersRepo.NewRepository(db)
 	orderSvc := ordersInit.NewService(orderRepo, bushaClient, catalogSvc, db)
+	orderSvc.SetCheckoutBaseURL(checkoutBaseURL)
 	walletSvc := walletInit.NewService(bushaClient)
 	payoutsSvc := payoutsInit.NewService(bushaClient)
 	paymentLinksSvc := plInit.NewService(bushaClient)

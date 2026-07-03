@@ -79,6 +79,7 @@ async function checkout() {
     if (!res.ok) { msg.innerHTML = `<div class="alert alert-error mt-4">${data.error || "Failed"}</div>`; document.getElementById("checkout-btn").disabled = false; return; }
     cart = {};
     saveCart();
+    localStorage.setItem("snackbox_email", email);
     if (data.payment_bank && data.payment_bank.account_number) {
       msg.innerHTML = `
         <div class="alert alert-success mt-4">
