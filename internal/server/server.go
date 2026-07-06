@@ -21,6 +21,8 @@ import (
 	exchangeSvc "github.com/iamyak/snackbox/internal/exchange/service"
 	"github.com/iamyak/snackbox/internal/payouts"
 	payoutsSvc "github.com/iamyak/snackbox/internal/payouts/service"
+	"github.com/iamyak/snackbox/internal/subaccounts"
+	subaccountsSvc "github.com/iamyak/snackbox/internal/subaccounts/service"
 	"github.com/iamyak/snackbox/internal/transactions"
 	transactionsSvc "github.com/iamyak/snackbox/internal/transactions/service"
 	"github.com/iamyak/snackbox/internal/wallet"
@@ -40,6 +42,7 @@ func NewServer(
 	webhooksS *webhooksSvc.Service,
 	txnsS *transactionsSvc.Service,
 	exchangeS *exchangeSvc.Service,
+	subaccountsS *subaccountsSvc.Service,
 ) *http.Server {
 
 	limiterStore := newRateLimiterStore(rate.Limit(10), 20)
@@ -53,7 +56,7 @@ func NewServer(
 	r.Use(corsMiddleware)
 	r.Use(middleware.Recoverer)
 
-	registerDomains(r, catalogS, ordersS, walletS, payoutsS, plS, adminS, webhooksS, txnsS, exchangeS, idemStore)
+	registerDomains(r, catalogS, ordersS, walletS, payoutsS, plS, adminS, webhooksS, txnsS, exchangeS, subaccountsS, idemStore)
 	registerPages(r, catalogS)
 
 	return &http.Server{
@@ -74,6 +77,7 @@ func registerDomains(
 	wh *webhooksSvc.Service,
 	txns *transactionsSvc.Service,
 	ex *exchangeSvc.Service,
+	sub *subaccountsSvc.Service,
 	idem *idempotencyStore,
 ) {
 
@@ -86,6 +90,7 @@ func registerDomains(
 	webhooks.RegisterRoutes(r, wh)
 	transactions.RegisterRoutes(r, txns)
 	exchange.RegisterRoutes(r, ex)
+	subaccounts.RegisterRoutes(r, sub)
 }
 
 func corsMiddleware(next http.Handler) http.Handler {

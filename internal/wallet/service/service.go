@@ -18,7 +18,7 @@ func (s *Service) Snapshot(ctx context.Context) (*types.Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	snap := &types.Snapshot{DepositAddresses: map[string]string{}}
+	snap := &types.Snapshot{DepositAddresses: []types.DepositAddress{}}
 	cryptoCodes := map[string]bool{}
 	if bals != nil {
 		for _, b := range *bals {
@@ -35,7 +35,13 @@ func (s *Service) Snapshot(ctx context.Context) (*types.Snapshot, error) {
 			continue
 		}
 		if addr, err := s.b.Addresses.Get(ctx, code); err == nil && addr != nil && addr.Address != "" {
-			snap.DepositAddresses[code] = addr.Address
+			snap.DepositAddresses = append(snap.DepositAddresses, types.DepositAddress{
+				Currency:       code,
+				Network:        addr.NetworkName,
+				Address:        addr.Address,
+				QRData:         addr.QRData,
+				MinimumDeposit: addr.MinimumDeposit,
+			})
 		}
 	}
 	if vban, err := s.b.VBAN.Get(ctx, string(busha.CurrencyNGN)); err == nil && vban != nil && vban.AccountNumber != "" {

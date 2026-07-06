@@ -83,5 +83,9 @@ func registerPages(r *chi.Mux, catalog *catalogSvc.Service) {
 			t := adminTemplate("customers")
 			t.ExecuteTemplate(w, "base_admin", pageData{Page: "customers"})
 		})
+		sub.Get("/subaccounts", func(w http.ResponseWriter, r *http.Request) {
+			t := adminTemplate("subaccounts")
+			t.ExecuteTemplate(w, "base_admin", pageData{Page: "subaccounts"})
+		})
 	})
 }

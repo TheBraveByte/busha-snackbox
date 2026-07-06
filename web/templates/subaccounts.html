@@ -1,0 +1,66 @@
+{{define "title"}}Snackbox — Sub-accounts{{end}}
+{{define "heading"}}Sub-accounts{{end}}
+{{define "content"}}
+<div class="page-header"><h1>Sub-accounts</h1><p>Per-customer wallets held on Busha</p></div>
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header"><h2>Customers</h2></div>
+    <div id="sa-list"><div class="loading"><span class="spinner"></span></div></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h2>Balances</h2></div>
+    <div id="sa-balances"><p class="text-muted text-sm">Select a sub-account to see its balances.</p></div>
+  </div>
+</div>
+{{end}}
+{{define "scripts"}}
+<script>
+const fmt = (n) => Number(n).toLocaleString(undefined, {maximumFractionDigits: 8});
+
+function statusBadge(s) {
+  const map = { active: "badge-green", in_review: "badge-yellow", inactive: "badge-yellow", rejected: "badge-red", suspended: "badge-red" };
+  return `<span class="badge ${map[s] || "badge-yellow"}">${s || "—"}</span>`;
+}
+
+async function loadAccounts() {
+  const el = document.getElementById("sa-list");
+  try {
+    const res = await fetch("/api/subaccounts/");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Failed to load sub-accounts");
+    if (!data.length) { el.innerHTML = '<div class="empty"><p>No sub-accounts yet</p></div>'; return; }
+    el.innerHTML = `<div class="table-wrap"><table><tbody>${data.map(a => `
+      <tr style="cursor:pointer" data-id="${a.id}" data-name="${a.name}">
+        <td><strong>${a.name}</strong><div class="text-muted text-sm">${a.email || ""}</div></td>
+        <td>${a.type}</td>
+        <td>${statusBadge(a.status)}</td>
+      </tr>`).join("")}</tbody></table></div>`;
+    el.querySelectorAll("tr[data-id]").forEach(tr => {
+      tr.onclick = () => loadBalances(tr.dataset.id, tr.dataset.name);
+    });
+  } catch (e) {
+    el.innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+async function loadBalances(id, name) {
+  const el = document.getElementById("sa-balances");
+  el.innerHTML = '<div class="loading"><span class="spinner"></span></div>';
+  try {
+    const res = await fetch("/api/subaccounts/" + id + "/balances");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Failed to load balances");
+    const rows = (data || []).filter(b => b.amount && b.amount !== "0").map(b => `
+      <tr><td><strong>${b.currency}</strong></td>
+        <td style="text-align:right">${fmt(b.amount)}${b.fiatAmount ? `<div class="text-muted text-sm">≈ ${fmt(b.fiatAmount)} NGN</div>` : ""}</td></tr>
+    `).join("");
+    el.innerHTML = `<div class="text-sm mb-4">${name}</div>` +
+      (rows ? `<table><tbody>${rows}</tbody></table>` : '<div class="empty"><p>No funded balances</p></div>');
+  } catch (e) {
+    el.innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+loadAccounts();
+</script>
+{{end}}

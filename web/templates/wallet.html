@@ -29,8 +29,12 @@ function renderWallet(data) {
     </div>
   `).join("");
 
-  const addresses = Object.entries(data.depositAddresses || {}).map(([cur, addr]) => `
-    <tr><td><strong>${cur}</strong></td><td class="truncate" style="max-width:200px">${addr}</td><td><button class="btn btn-secondary btn-sm" data-regen="${cur}">Regenerate</button></td></tr>
+  const addresses = (data.depositAddresses || []).map(a => `
+    <tr>
+      <td><strong>${a.currency}</strong>${a.network ? `<div class="text-muted text-sm">${a.network}</div>` : ""}</td>
+      <td class="truncate" style="max-width:200px">${a.address}${a.qrData ? `<div style="margin-top:6px"><img src="${a.qrData}" alt="QR" width="88" height="88" style="border-radius:6px" /></div>` : ""}</td>
+      <td><button class="btn btn-secondary btn-sm" data-regen="${a.currency}">Regenerate</button></td>
+    </tr>
   `).join("");
 
   const va = data.virtualAccount ? `
