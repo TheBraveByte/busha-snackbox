@@ -10,6 +10,7 @@ type BalancesClient struct{ c *Client }
 type BalanceAmount struct {
 	Amount   string `json:"amount"`
 	Currency string `json:"currency"`
+	Fiat     *Money `json:"fiat,omitempty"`
 }
 
 type Balance struct {

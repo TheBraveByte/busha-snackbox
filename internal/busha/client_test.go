@@ -40,10 +40,12 @@ func TestAuthHeadersAndEnvelopeParsing(t *testing.T) {
 			respBody:      `{"data":[{"id":"bal_1","currency":"NGN","amount":"100"}]}`,
 		},
 		{
-			name:          "payment requests includes both auth headers",
+			// Payment requests authenticate with the public key ONLY. Sending a
+			// Bearer token to this endpoint returns 401 (see BUSHA_API_AUDIT.md).
+			name:          "payment requests use public key only, no bearer",
 			method:        "POST",
 			path:          "/v1/payments/requests",
-			wantBearer:    true,
+			wantBearer:    false,
 			wantPublicKey: true,
 			respStatus:    200,
 			respBody:      `{"data":{"id":"pr_1","status":"pending","source_amount":"100","source_currency":"NGN","checkout_url":"https://x"}}`,
