@@ -1,0 +1,102 @@
+BUSHA API — LIVE AUDIT NOTES (plain text)
+Tested 2026-07-06 against https://api.sandbox.busha.so with real sandbox keys.
+Merchant: username "yusuf", supports USDT/ETH/USDC/BTC, holds NGN + GHS.
+
+Read this like notes from someone who just spent an afternoon hitting every
+endpoint by hand. Short version at the bottom if you're in a hurry.
+
+
+WHAT WORKS
+----------
+- Merchant lookup (GET /v1/merchants). Our identity anchor.
+- Balances (GET /v1/balances). Each bucket is an object {amount, currency,
+  fiat}, NOT a plain string. Don't model it as a string.
+- Currencies (GET /v1/currencies). Full crypto + fiat list, with networks.
+- Countries, Banks (NG list with codes) — both fine.
+- Pairs / FX rates (GET /v1/pairs?base=BTC&counter=NGN). Live buy/sell prices.
+  This is what powers an Exchange screen.
+- Transactions (GET /v1/transactions). One unified ledger of every money move.
+- Transfers (GET /v1/transfers). History with stages, fees, rate.
+- Recipients: list works, resolve-bank-account works (201), create works (201).
+  A clean 10-digit NGN account made a recipient with no drama.
+- Quotes: list + get + payment_options all fine. Unauthenticated quote
+  (POST /v1/quotes/unauthenticated) works great for showing a price.
+- Payment requests (our checkout) — already live and working.
+- Crypto deposit addresses (GET /v1/addresses/BTC) — returns address + QR.
+- VBAN terms (GET /v1/virtual_bank_accounts/NGN/terms) — always available.
+- Customers (GET /v1/customers) — full records.
+
+
+WHAT DOESN'T (and why)
+----------------------
+- Anything on /v2 returns "endpoint not found". v2/balances, v2/currencies,
+  v2/customers, v2/recipients — none exist in the sandbox. The docs and some
+  of our .http sample files reference v2, but the running server is v1-only.
+  Our Go client already uses v1 everywhere, so we're fine. If a copied-from-docs
+  request 404s, drop it to v1 before blaming your code.
+
+- Authenticated quotes (POST /v1/quotes) keep returning "self_transfer: Self
+  transfer is not allowed". This is NOT a bug. The sandbox test account number
+  resolves to account name "yusuf" — the merchant's own account. Busha is
+  correctly refusing a you-to-you transfer. To actually execute a conversion or
+  payout you need a real third-party recipient, or you quote on behalf of a
+  customer using the X-BU-PROFILE-ID header. For just *showing a rate*, use the
+  unauthenticated quote endpoint — it doesn't hit this trap.
+
+- VBAN account fetch (GET /v1/virtual_bank_accounts/NGN) returns 400
+  "BVN is required". That's an onboarding gate, not an outage. Flow is:
+  show terms -> collect BVN -> then fetch the account number.
+
+- POST /v1/validate is schema-strict and rejected a reasonable body with
+  "value must be 'address'". It wants an exact shape. Low priority.
+
+- Payment-links creation is historically flaky (generic validation errors).
+  Listing works. Treat creation as experimental.
+
+- Pay-by-username lookup (GET /v1/pay/yusuf) returned "Profile not found" even
+  for the merchant's own username. Minor; skip for now.
+
+
+THE AUTH RULE PEOPLE ALWAYS GET WRONG
+-------------------------------------
+- Payment requests (POST /v1/payments/requests): send ONLY X-BU-PUBLIC-KEY.
+  If you send a Bearer token it 401s.
+- Everything else: send the Bearer secret key (plus public key is harmless).
+  Our client already special-cases this. Don't "fix" it.
+
+
+WHAT WE SHOULD BUILD ON SNACK BOX
+---------------------------------
+Snack Box is currently "buy a snack, pay, poll status". Every working endpoint
+above is a feature we're not using yet. In rough value-to-effort order:
+
+1. Transactions ledger — an "Activity" screen from GET /v1/transactions.
+   Read-only, low risk, makes the app feel real. Do this first.
+
+2. Exchange / Swap — the flagship. Convert NGN <-> USDT/BTC. Use /v1/pairs +
+   unauthenticated quote to show the rate live, then an authenticated quote
+   with a pay_out recipient to execute. Respect the self-transfer rule.
+
+3. Receive money — crypto deposit address + QR (works now), and NGN virtual
+   bank account (works after BVN). Two ways to get paid into the balance.
+
+4. Customer sub-accounts — a Busha customer per Snack Box user, then transact
+   on their behalf with X-BU-PROFILE-ID. Turns one merchant wallet into a
+   wallet per customer they can send from.
+
+5. Finish payouts — resolve -> recipient -> quote -> transfer. The v1 chain
+   works; the old "must be 10 digits" blocker did not reproduce today.
+
+6. FX ticker — tiny "1 BTC = N87,049,532" widget from /v1/pairs. Cheap, sells
+   the Exchange feature.
+
+
+SHORT VERSION
+-------------
+1. Only v1 exists in sandbox. Ignore every v2 path in the docs.
+2. "self_transfer" on quotes is correct — you're quoting yourself. Use the
+   unauthenticated quote for rates, a real recipient for execution.
+3. Payment requests = public key only. Everything else = Bearer secret key.
+4. VBAN needs BVN first; the 400 is a gate, not an outage.
+5. Our Go client is already on the right (v1) paths. Most "doc bugs" are just
+   the docs running ahead of the sandbox.
