@@ -1,0 +1,64 @@
+{{define "title"}}Snackbox — Activity{{end}}
+{{define "heading"}}Activity{{end}}
+{{define "content"}}
+<div class="page-header"><h1>Activity</h1><p>Every money movement across your Busha account</p></div>
+<div class="card">
+  <div class="card-header"><h2>Transactions</h2></div>
+  <div id="txn-content"><div class="loading"><span class="spinner"></span></div></div>
+</div>
+{{end}}
+{{define "scripts"}}
+<script>
+const fmt = (n) => Number(n).toLocaleString(undefined, {maximumFractionDigits: 8});
+
+function fmtDate(s) {
+  if (!s) return "";
+  const d = new Date(s);
+  return isNaN(d) ? s : d.toLocaleString();
+}
+
+function statusBadge(s) {
+  const map = { completed: "badge-green", pending: "badge-yellow", failed: "badge-red" };
+  return `<span class="badge ${map[s] || "badge-yellow"}">${s || "—"}</span>`;
+}
+
+async function loadTransactions() {
+  const el = document.getElementById("txn-content");
+  try {
+    const res = await fetch("/api/transactions/?limit=25");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Failed to load transactions");
+    render(data.entries || []);
+  } catch (e) {
+    el.innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+function render(entries) {
+  const el = document.getElementById("txn-content");
+  if (!entries.length) {
+    el.innerHTML = '<div class="empty"><p>No transactions yet</p></div>';
+    return;
+  }
+  const rows = entries.map(e => {
+    const credit = e.direction === "credit";
+    const sign = credit ? "+" : "−";
+    const color = credit ? "var(--green, #16a34a)" : "var(--red, #dc2626)";
+    const desc = e.description || e.type || "Transaction";
+    const detail = e.detail ? `<div class="text-muted text-sm">${e.detail}</div>` : "";
+    return `<tr>
+      <td><strong>${desc}</strong>${detail}</td>
+      <td>${e.type || ""}</td>
+      <td>${statusBadge(e.status)}</td>
+      <td style="text-align:right;color:${color};font-weight:600">${sign}${fmt(e.amount)} ${e.currency}</td>
+      <td class="text-muted text-sm">${fmtDate(e.createdAt)}</td>
+    </tr>`;
+  }).join("");
+  el.innerHTML = `<div class="table-wrap"><table>
+    <thead><tr><th>Description</th><th>Type</th><th>Status</th><th style="text-align:right">Amount</th><th>Date</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
+}
+
+loadTransactions();
+</script>
+{{end}}

@@ -59,6 +59,14 @@ func registerPages(r *chi.Mux, catalog *catalogSvc.Service) {
 			t := adminTemplate("wallet")
 			t.ExecuteTemplate(w, "base_admin", pageData{Page: "wallet"})
 		})
+		sub.Get("/exchange", func(w http.ResponseWriter, r *http.Request) {
+			t := adminTemplate("exchange")
+			t.ExecuteTemplate(w, "base_admin", pageData{Page: "exchange"})
+		})
+		sub.Get("/transactions", func(w http.ResponseWriter, r *http.Request) {
+			t := adminTemplate("transactions")
+			t.ExecuteTemplate(w, "base_admin", pageData{Page: "transactions"})
+		})
 		sub.Get("/payouts", func(w http.ResponseWriter, r *http.Request) {
 			t := adminTemplate("payouts")
 			t.ExecuteTemplate(w, "base_admin", pageData{Page: "payouts"})

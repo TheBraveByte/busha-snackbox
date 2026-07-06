@@ -1,0 +1,115 @@
+{{define "title"}}Snackbox — Exchange{{end}}
+{{define "heading"}}Exchange{{end}}
+{{define "content"}}
+<div class="page-header"><h1>Exchange</h1><p>Convert between currencies at live Busha rates</p></div>
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header"><h2>Convert</h2></div>
+    <div class="form-group"><label>From</label>
+      <select id="fx-from">
+        <option>NGN</option><option>USDT</option><option>USDC</option><option>BTC</option><option>ETH</option>
+      </select>
+    </div>
+    <div class="form-group"><label>To</label>
+      <select id="fx-to">
+        <option>USDT</option><option>NGN</option><option>USDC</option><option>BTC</option><option>ETH</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Amount</label><input id="fx-amount" type="number" placeholder="5000" min="0" step="any" /></div>
+    <div id="fx-preview" class="text-sm mb-4"></div>
+    <button class="btn btn-primary w-full" id="fx-quote">Get Quote</button>
+  </div>
+  <div class="card">
+    <div class="card-header"><h2>Quote</h2></div>
+    <div id="fx-quote-panel"><p class="text-muted text-sm">Enter an amount and get a live quote.</p></div>
+    <div style="border-top:1px solid var(--border);margin:16px 0"></div>
+    <div class="card-header"><h2>Execute</h2></div>
+    <p class="text-muted text-sm">Converting to a third party requires a recipient ID
+      (create one under Payouts). A conversion to your own account is rejected by
+      Busha as a self-transfer.</p>
+    <div class="form-group"><label>Recipient ID</label><input id="fx-recipient" type="text" placeholder="6a4640..." /></div>
+    <button class="btn btn-secondary w-full" id="fx-execute" disabled>Convert & Send</button>
+    <div id="fx-msg"></div>
+  </div>
+</div>
+{{end}}
+{{define "scripts"}}
+<script>
+const fmt = (n) => Number(n).toLocaleString(undefined, {maximumFractionDigits: 8});
+let lastQuote = null;
+
+function currentInput() {
+  return {
+    sourceCurrency: document.getElementById("fx-from").value,
+    targetCurrency: document.getElementById("fx-to").value,
+    sourceAmount: (document.getElementById("fx-amount").value || "").trim(),
+  };
+}
+
+async function getQuote() {
+  const panel = document.getElementById("fx-quote-panel");
+  const input = currentInput();
+  if (!input.sourceAmount || Number(input.sourceAmount) <= 0) {
+    panel.innerHTML = '<div class="alert alert-error">Enter an amount</div>';
+    return;
+  }
+  if (input.sourceCurrency === input.targetCurrency) {
+    panel.innerHTML = '<div class="alert alert-error">Pick two different currencies</div>';
+    return;
+  }
+  panel.innerHTML = '<div class="loading"><span class="spinner"></span></div>';
+  try {
+    const res = await fetch("/api/exchange/quote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Quote failed");
+    lastQuote = data;
+    const fees = (data.fees || []).map(f => `<tr><td>${f.name}</td><td style="text-align:right">${fmt(f.amount)} ${f.currency}</td></tr>`).join("");
+    panel.innerHTML = `
+      <div class="stat" style="margin-bottom:12px">
+        <div class="value">${fmt(data.targetAmount)} ${data.targetCurrency}</div>
+        <div class="label">You receive</div>
+      </div>
+      <table>
+        <tr><td>You send</td><td style="text-align:right"><strong>${fmt(data.sourceAmount)} ${data.sourceCurrency}</strong></td></tr>
+        <tr><td>Rate</td><td style="text-align:right">${data.rateExplained || data.rate || "—"}</td></tr>
+        ${fees}
+      </table>`;
+    document.getElementById("fx-execute").disabled = false;
+  } catch (e) {
+    lastQuote = null;
+    document.getElementById("fx-execute").disabled = true;
+    panel.innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+async function execute() {
+  const msg = document.getElementById("fx-msg");
+  const recipient = (document.getElementById("fx-recipient").value || "").trim();
+  if (!recipient) { msg.innerHTML = '<div class="alert alert-error mt-4">Recipient ID required</div>'; return; }
+  const input = currentInput();
+  input.recipientId = recipient;
+  msg.innerHTML = '<div class="alert alert-info mt-4">Creating conversion...</div>';
+  document.getElementById("fx-execute").disabled = true;
+  try {
+    const res = await fetch("/api/exchange/execute", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Execution failed");
+    msg.innerHTML = `<div class="alert alert-success mt-4">Transfer ${data.transferId} — ${data.status}</div>`;
+  } catch (e) {
+    msg.innerHTML = `<div class="alert alert-error mt-4">${e.message}</div>`;
+    document.getElementById("fx-execute").disabled = false;
+  }
+}
+
+document.getElementById("fx-quote").onclick = getQuote;
+document.getElementById("fx-execute").onclick = execute;
+</script>
+{{end}}
