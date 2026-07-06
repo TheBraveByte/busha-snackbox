@@ -143,6 +143,25 @@ the Exchange feature.
 
 ---
 
+## 3b. Shipped in this pass
+
+Built on the working endpoints above and wired into the admin app:
+
+- **Transactions ledger** — `/admin/transactions` (`GET /api/transactions`).
+- **Exchange / Swap** — `/admin/exchange` (`GET /api/exchange/rate`,
+  `POST /api/exchange/quote`, `POST /api/exchange/execute`).
+- **Receive (crypto)** — the Wallet page now shows deposit addresses with QR +
+  network, after fixing the address list-vs-object decode bug.
+- **Customer sub-accounts** — `/admin/subaccounts` (`GET /api/subaccounts`,
+  `GET /api/subaccounts/{id}/balances`) using `X-BU-PROFILE-ID`.
+
+Loopholes fixed along the way (the client was decoding several live objects as
+plain strings): quote `rate`/`fees`, pair `buy_price`/`sell_price`, balance
+`fiat`, transaction `description`/`is_credit`, and the deposit-address `qr_data`
+field + array response.
+
+---
+
 ## 4. One-line takeaways
 
 1. **Only `v1` exists in sandbox** — ignore every `v2` path in the docs.
