@@ -22,14 +22,33 @@ type QuoteInput struct {
 	PayOut         *PayOut `json:"pay_out,omitempty"`
 }
 
+// QuoteRate is the nested "rate" object the API returns on a quote. The docs
+// suggest a bare string; the wire format is an object.
+type QuoteRate struct {
+	Product        string `json:"product,omitempty"`
+	Rate           string `json:"rate,omitempty"`
+	RateExplained  string `json:"rate_explained,omitempty"`
+	Side           string `json:"side,omitempty"`
+	Type           string `json:"type,omitempty"`
+	SourceCurrency string `json:"source_currency,omitempty"`
+	TargetCurrency string `json:"target_currency,omitempty"`
+}
+
+// QuoteFee is one line in a quote's "fees" array.
+type QuoteFee struct {
+	Amount *Money `json:"amount,omitempty"`
+	Name   string `json:"name,omitempty"`
+	Type   string `json:"type,omitempty"`
+}
+
 type Quote struct {
 	ID             string      `json:"id"`
 	SourceCurrency string      `json:"source_currency"`
 	TargetCurrency string      `json:"target_currency"`
 	SourceAmount   string      `json:"source_amount"`
 	TargetAmount   string      `json:"target_amount"`
-	Rate           string      `json:"rate,omitempty"`
-	Fee            string      `json:"fee,omitempty"`
+	Rate           *QuoteRate  `json:"rate,omitempty"`
+	Fees           []QuoteFee  `json:"fees,omitempty"`
 	ExpiresAt      string      `json:"expires_at,omitempty"`
 	Status         QuoteStatus `json:"status,omitempty"`
 }
