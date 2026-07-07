@@ -3,7 +3,7 @@ package service
 import (
 	"crypto/hmac"
 	"crypto/sha256"
-	"encoding/hex"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -27,10 +27,17 @@ func (s *Service) VerifySignature(body []byte, signature string) bool {
 		slog.Warn("webhook: no secret configured, skipping verification")
 		return true
 	}
+	// Busha signs the raw body with HMAC-SHA256 and sends the digest base64-encoded
+	// in the x-bu-signature header (see docs.busha.io/guides/webhooks/setup).
 	mac := hmac.New(sha256.New, []byte(s.webhookSecret))
 	mac.Write(body)
-	expected := hex.EncodeToString(mac.Sum(nil))
-	return hmac.Equal([]byte(expected), []byte(signature))
+	expected := mac.Sum(nil)
+	actual, err := base64.StdEncoding.DecodeString(signature)
+	if err != nil {
+		slog.Warn("webhook: signature is not valid base64", "err", err)
+		return false
+	}
+	return hmac.Equal(actual, expected)
 }
 
 type paymentRequestEvent struct {
