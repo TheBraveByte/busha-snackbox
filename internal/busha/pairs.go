@@ -2,9 +2,13 @@ package busha
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 )
+
+// ErrNoPairFound is returned when no trading pair matches the requested currencies.
+var ErrNoPairFound = errors.New("no trading pair found for the given currencies")
 
 type PairsClient struct{ c *Client }
 

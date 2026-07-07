@@ -15,6 +15,7 @@ import (
 	adminInit "github.com/iamyak/snackbox/internal/admin"
 	"github.com/iamyak/snackbox/internal/busha"
 	catalogInit "github.com/iamyak/snackbox/internal/catalog"
+	customerInit "github.com/iamyak/snackbox/internal/customer"
 	exchangeInit "github.com/iamyak/snackbox/internal/exchange"
 	ordersInit "github.com/iamyak/snackbox/internal/orders"
 	ordersRepo "github.com/iamyak/snackbox/internal/orders/repository"
@@ -75,8 +76,9 @@ func main() {
 	transactionsSvc := transactionsInit.NewService(bushaClient)
 	exchangeSvc := exchangeInit.NewService(bushaClient)
 	subaccountsSvc := subaccountsInit.NewService(bushaClient)
+	customerSvc := customerInit.NewService(bushaClient)
 
-	srv := server.NewServer(":"+port, catalogSvc, orderSvc, walletSvc, payoutsSvc, paymentLinksSvc, adminSvc, webhookSvc, transactionsSvc, exchangeSvc, subaccountsSvc)
+	srv := server.NewServer(":"+port, catalogSvc, orderSvc, walletSvc, payoutsSvc, paymentLinksSvc, adminSvc, webhookSvc, transactionsSvc, exchangeSvc, subaccountsSvc, customerSvc)
 
 	go func() {
 		logger.Info("snackbox listening", "addr", ":"+port)

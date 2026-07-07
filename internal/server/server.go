@@ -13,6 +13,8 @@ import (
 	adminSvc "github.com/iamyak/snackbox/internal/admin/service"
 	"github.com/iamyak/snackbox/internal/catalog"
 	catalogSvc "github.com/iamyak/snackbox/internal/catalog/service"
+	"github.com/iamyak/snackbox/internal/customer"
+	customerSvc "github.com/iamyak/snackbox/internal/customer/service"
 	"github.com/iamyak/snackbox/internal/orders"
 	ordersSvc "github.com/iamyak/snackbox/internal/orders/service"
 	"github.com/iamyak/snackbox/internal/paymentlinks"
@@ -43,6 +45,7 @@ func NewServer(
 	txnsS *transactionsSvc.Service,
 	exchangeS *exchangeSvc.Service,
 	subaccountsS *subaccountsSvc.Service,
+	customerS *customerSvc.Service,
 ) *http.Server {
 
 	limiterStore := newRateLimiterStore(rate.Limit(10), 20)
@@ -56,7 +59,7 @@ func NewServer(
 	r.Use(corsMiddleware)
 	r.Use(middleware.Recoverer)
 
-	registerDomains(r, catalogS, ordersS, walletS, payoutsS, plS, adminS, webhooksS, txnsS, exchangeS, subaccountsS, idemStore)
+	registerDomains(r, catalogS, ordersS, walletS, payoutsS, plS, adminS, webhooksS, txnsS, exchangeS, subaccountsS, customerS, idemStore)
 	registerPages(r, catalogS)
 
 	return &http.Server{
@@ -78,6 +81,7 @@ func registerDomains(
 	txns *transactionsSvc.Service,
 	ex *exchangeSvc.Service,
 	sub *subaccountsSvc.Service,
+	cust *customerSvc.Service,
 	idem *idempotencyStore,
 ) {
 
@@ -91,6 +95,7 @@ func registerDomains(
 	transactions.RegisterRoutes(r, txns)
 	exchange.RegisterRoutes(r, ex)
 	subaccounts.RegisterRoutes(r, sub)
+	customer.RegisterRoutes(r, cust)
 }
 
 func corsMiddleware(next http.Handler) http.Handler {

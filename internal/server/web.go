@@ -48,6 +48,18 @@ func registerPages(r *chi.Mux, catalog *catalogSvc.Service) {
 		t := shopTemplate("my_orders")
 		t.ExecuteTemplate(w, "base_shop", pageData{Page: "my-orders"})
 	})
+	r.Get("/wallet", func(w http.ResponseWriter, r *http.Request) {
+		t := shopTemplate("me_wallet")
+		t.ExecuteTemplate(w, "base_shop", pageData{Page: "wallet"})
+	})
+	r.Get("/convert", func(w http.ResponseWriter, r *http.Request) {
+		t := shopTemplate("me_convert")
+		t.ExecuteTemplate(w, "base_shop", pageData{Page: "convert"})
+	})
+	r.Get("/activity", func(w http.ResponseWriter, r *http.Request) {
+		t := shopTemplate("me_activity")
+		t.ExecuteTemplate(w, "base_shop", pageData{Page: "activity"})
+	})
 
 	// Admin (Busha Business account)
 	r.Route("/admin", func(sub chi.Router) {

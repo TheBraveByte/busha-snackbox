@@ -1,0 +1,42 @@
+{{define "title"}}Snackbox — My Wallet{{end}}
+{{define "heading"}}My Wallet{{end}}
+{{define "content"}}
+<div class="page-header"><h1>My Wallet</h1><p>Your balances and ways to get paid</p></div>
+<div id="gate"></div>
+<div id="wallet" style="display:none">
+  <div class="grid-3 mb-4" id="w-balances"></div>
+  <div class="card mt-4" id="w-receive-card" style="display:none">
+    <div class="card-header"><h2>Receive crypto</h2></div>
+    <div class="table-wrap"><table><thead><tr><th>Asset</th><th>Address</th><th></th></tr></thead><tbody id="w-addresses"></tbody></table></div>
+  </div>
+</div>
+{{end}}
+{{define "scripts"}}
+<script src="/static/session.js"></script>
+<script>
+const fmt = (n) => Number(n).toLocaleString(undefined, {maximumFractionDigits: 8});
+
+sbGate(async () => {
+  document.getElementById("wallet").style.display = "";
+  const res = await fetch("/api/me/wallet");
+  const data = await res.json();
+  if (!res.ok) { document.getElementById("w-balances").innerHTML = `<div class="alert alert-error">${data.error || "Failed"}</div>`; return; }
+  document.getElementById("w-balances").innerHTML = (data.balances || []).map(b => `
+    <div class="card stat">
+      <div class="value">${fmt(b.amount)}</div>
+      <div class="label">${b.currency}${b.fiatAmount && b.currency !== "NGN" ? ` · ≈ ${fmt(b.fiatAmount)} NGN` : ""}</div>
+    </div>`).join("") || '<div class="empty"><p>No balances yet</p></div>';
+
+  const addrs = data.depositAddresses || [];
+  if (addrs.length) {
+    document.getElementById("w-receive-card").style.display = "";
+    document.getElementById("w-addresses").innerHTML = addrs.map(a => `
+      <tr>
+        <td><strong>${a.currency}</strong>${a.network ? `<div class="text-muted text-sm">${a.network}</div>` : ""}</td>
+        <td class="truncate" style="max-width:220px">${a.address}${a.qrData ? `<div style="margin-top:6px"><img src="${a.qrData}" width="88" height="88" style="border-radius:6px" alt="QR"/></div>` : ""}</td>
+        <td><button class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText('${a.address}')">Copy</button></td>
+      </tr>`).join("");
+  }
+});
+</script>
+{{end}}
